@@ -18,7 +18,7 @@ from pyproj import Transformer
 from scipy.stats import qmc
 
 from dynworkflow import step1_args
-from dynworkflow.estimate_nucleation_radius import compute_critical_nucleation
+from dynworkflow.ensemble_kalman import prepare_ensemble, save_config
 
 
 def compute_max_slip(fn):
@@ -81,7 +81,14 @@ def generate_param_df(
     cohesion_values = parameters_structured["cohesion"]
     cohesion_ids = list(range(len(cohesion_values)))
 
-    if mode == "latin_hypercube":
+    if mode == "eki":
+        ensemble = prepare_ensemble(
+            input_config, derived_config, names_no_cohesion, first_simulation_id
+        )
+        pars = np.column_stack((np.zeros(len(ensemble)), ensemble))
+        labels = ["cohesion_idx"] + names_no_cohesion
+
+    elif mode == "latin_hypercube":
         bounds = {}
         for name in names_no_cohesion:
             values = parameters_structured[name]
@@ -251,6 +258,8 @@ def extract_template_params(
 
 
 def generate():
+    from dynworkflow.estimate_nucleation_radius import compute_critical_nucleation
+
     # load first default arguments for backwards compatibility
     input_config = step1_args.get_args()
 
@@ -460,5 +469,4 @@ def generate():
         print(f"done writing {part_filename}")
 
     derived_config["first_simulation_id"] += len(param_df)
-    with open("derived_config.yaml", "w") as f:
-        yaml.dump(derived_config, f)
+    save_config("derived_config.yaml", derived_config)

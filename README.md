@@ -54,3 +54,11 @@ docker run --rm -v "$PWD:/workspace" -w /workspace \
    ghcr.io/thomas-ulrich/easi-image:latest bash -c "pytest --cov=dynworkflow \
    --cov=external --cov=. --cov-report=xml"
 ```
+
+## Ensemble Kalman Inversion
+
+As an alternative to grid search, use `mode: eki` with `nsamples` and `eki_seed`.
+Generate and run each ensemble with the existing DR workflow, then use
+`redyn eki-update observations.csv predictions.csv` to propose the next batch.
+See the [EKI guide](docs/ensemble_kalman_inversion.md) for configuration,
+observation formats and the iterative workflow.

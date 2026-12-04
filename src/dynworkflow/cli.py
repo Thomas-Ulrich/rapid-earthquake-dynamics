@@ -21,6 +21,7 @@ from dynworkflow.compute_gof_fault_slip_subparser import add_parser as slip_add_
 from dynworkflow.compute_percentage_supershear_subparser import (
     add_parser as supershear_add_parser,
 )
+from dynworkflow.ensemble_kalman_subparser import add_parser as eki_add_parser
 from dynworkflow.generate_input_files_for_dr_ensemble_subparser import (
     add_parser as gendr_add_parser,
 )
@@ -39,6 +40,7 @@ def main():
     for add_sub in [
         step1_add_parser,
         gendr_add_parser,
+        eki_add_parser,
         adds_add_parser,
     ]:
         add_sub(subparsers)
