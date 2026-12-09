@@ -32,12 +32,11 @@ def asymmetric_cosine(t, trise, tfall=None):
 
 
 def smoothStep(time, Tnuc):
-    positive_ids = time > 0
+    transition = (time > 0) & (time < Tnuc)
+    t = time[transition]
+    duration = Tnuc[transition]
     result = np.zeros_like(time)
-    result[positive_ids] = np.exp(
-        (time[positive_ids] - Tnuc[positive_ids]) ** 2
-        / (time[positive_ids] * (time[positive_ids] - 2.0 * Tnuc[positive_ids]))
-    )
+    result[transition] = np.exp((t - duration) ** 2 / (t * (t - 2.0 * duration)))
     result[time >= Tnuc] = 1.0
     return result
 
