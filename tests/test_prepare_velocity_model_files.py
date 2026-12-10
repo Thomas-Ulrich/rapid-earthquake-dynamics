@@ -1,4 +1,5 @@
 import json
+import runpy
 
 import numpy as np
 import pytest
@@ -58,3 +59,18 @@ def test_velocity_model_rejects_missing_and_invalid_files(tmp_path):
     model.write_text("{}")
     with pytest.raises(ValueError, match="Error parsing JSON velocity model"):
         generate_arbitrary_velocity_files(str(model))
+
+
+def test_slipnear_default_velocity_model_can_be_generated(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "tmp").mkdir()
+    (tmp_path / "yaml_files").mkdir()
+
+    runpy.run_module(
+        "dynworkflow.generate_velocity_model_files_slipnear", run_name="__main__"
+    )
+
+    layers = np.loadtxt("tmp/axitra_velocity_model.txt")
+    assert layers.shape == (5, 6)
+    np.testing.assert_allclose(layers[0], [600, 3300, 1900, 2000, 200, 100])
+    assert layers[-1, 0] == 0

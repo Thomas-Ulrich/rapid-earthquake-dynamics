@@ -1,7 +1,7 @@
 import argparse
 import shutil
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import numpy as np
 import pytest
@@ -13,7 +13,10 @@ DATA = Path(__file__).parent / "data"
 PROJECTION = "+proj=tmerc +datum=WGS84 +k=0.9996 +lon_0=37.20 +lat_0=38.01"
 
 
-def test_step1_builds_kinematic_inputs_from_local_files(tmp_path, monkeypatch):
+@pytest.mark.parametrize("topographic", [False, True])
+def test_step1_builds_kinematic_inputs_from_local_files(
+    tmp_path, monkeypatch, topographic
+):
     monkeypatch.chdir(tmp_path)
     setup = tmp_path / "event"
     (setup / "tmp").mkdir(parents=True)
@@ -28,21 +31,39 @@ def test_step1_builds_kinematic_inputs_from_local_files(tmp_path, monkeypatch):
     custom_yaml = tmp_path / "custom.yaml"
     custom_yaml.write_text("parameter: 42\n")
     config = tmp_path / "input.yaml"
-    config.write_text(
-        yaml.safe_dump(
+    settings = {
+        "event_id": "us6000jlqa",
+        "finite_fault_model": str(source),
+        "velocity_model": material.name,
+        "mesh": mesh.name,
+        "fault_receiver_file": receiver.name,
+        "fault_mesh_size": "2500",
+        "hypocenter": "37.2,38.01,10",
+        "seissol_end_time": "90",
+        "custom_setup_files": [custom_yaml.name],
+    }
+    generate_mesh = Mock()
+    monkeypatch.setattr(step1_model_setup.generate_mesh, "generate", generate_mesh)
+    reference_rates = np.array([[0, 0], [1, 2e18], [2, 0]])
+    if topographic:
+        (tmp_path / "relief.nc").touch()
+        np.savetxt("reference.mr", reference_rates, header="USGS\nMoment rate")
+        settings.update(
             {
-                "event_id": "us6000jlqa",
-                "finite_fault_model": str(source),
-                "velocity_model": material.name,
-                "mesh": mesh.name,
-                "fault_receiver_file": receiver.name,
-                "fault_mesh_size": "2500",
-                "hypocenter": "37.2,38.01,10",
-                "seissol_end_time": "90",
-                "custom_setup_files": [custom_yaml.name],
+                "mesh": "auto",
+                "topography": "relief.nc",
+                "topography_mesh_size": 1500,
+                "reference_moment_rate_functions": [["reference.mr", "reference"]],
             }
         )
-    )
+
+        def empty_moment_rate(*args, **kwargs):
+            Path("tmp/moment_rate_from_finite_source_file.txt").touch()
+
+        monkeypatch.setattr(
+            step1_model_setup.compute_moment_rate_function, "compute", empty_moment_rate
+        )
+    config.write_text(yaml.safe_dump(settings))
 
     get_data = Mock(return_value={"folder_name": str(setup), "projection": PROJECTION})
     monkeypatch.setattr(
@@ -63,20 +84,40 @@ def test_step1_builds_kinematic_inputs_from_local_files(tmp_path, monkeypatch):
         download_usgs_fsp=False,
         use_usgs_hypocenter=False,
     )
-    system.assert_called_once_with("which pumgen > /dev/null 2>&1")
     derived = yaml.safe_load((setup / "derived_config.yaml").read_text())
     assert derived["number_of_segments"] == 3
     assert derived["fault_mesh_size"] == 2500
     assert derived["spatial_zoom"] % 2 == 1
     assert derived["fault_output_type"] == 5
     assert derived["simulation_end_time"] == 90
-    assert derived["mesh_file"] == "tmp/custom.puml.h5"
-    assert (setup / "tmp/custom.puml.h5").read_bytes() == mesh.read_bytes()
+    if topographic:
+        generate_mesh.assert_called_once_with(
+            h_domain=20e3,
+            h_fault=2500,
+            interactive=False,
+            vertex_union_tolerance=500.0,
+            topography=str(tmp_path / "relief.nc"),
+            projection=PROJECTION,
+            topography_mesh_size=1500,
+        )
+        system.assert_has_calls(
+            [call("which pumgen > /dev/null 2>&1"), call("pumgen -s msh4 tmp/mesh.msh")]
+        )
+        assert derived["mesh_file"] == "tmp/mesh.puml.h5"
+        assert derived["reference_STFs"] == [["tmp/reference.mr", "reference"]]
+    else:
+        generate_mesh.assert_not_called()
+        system.assert_called_once_with("which pumgen > /dev/null 2>&1")
+        assert derived["mesh_file"] == "tmp/custom.puml.h5"
+        assert (setup / "tmp/custom.puml.h5").read_bytes() == mesh.read_bytes()
     assert (setup / "tmp/receivers.txt").read_text() == receiver.read_text()
     assert (setup / "yaml_files/custom.yaml").read_text() == custom_yaml.read_text()
-    assert "tmp/custom.puml.h5" in (setup / "parameters_fl33.par").read_text()
+    assert derived["mesh_file"] in (setup / "parameters_fl33.par").read_text()
     time, rate = np.loadtxt(setup / "tmp/moment_rate_from_finite_source_file.txt").T
-    assert np.trapezoid(rate, time) > 0
+    if topographic:
+        np.testing.assert_allclose(np.column_stack((time, rate)), reference_rates)
+    else:
+        assert np.trapezoid(rate, time) > 0
 
 
 @pytest.mark.parametrize(

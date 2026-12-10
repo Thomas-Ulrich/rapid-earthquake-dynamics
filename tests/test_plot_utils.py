@@ -1,3 +1,4 @@
+import runpy
 from itertools import product
 
 import matplotlib.pyplot as plt
@@ -63,3 +64,23 @@ def test_gof_panel_masks_missing_parameter_combinations():
         assert empty.get_title() == "B=1.0 (No Data)"
     finally:
         plt.close(fig)
+
+
+def test_combined_gof_histogram_counts_every_simulation(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    scores = [0.2, 0.4, 0.7, 0.7, 0.9]
+    pd.DataFrame({"combined_gof": scores}).to_pickle("compiled_results.pkl")
+
+    with plt.rc_context():
+        output = runpy.run_module(
+            "dynworkflow.plot_combined_gof_histogram", run_name="__main__"
+        )
+        plt.close(output["fig"])
+
+    assert output["n"].sum() == len(scores)
+    assert output["n"].max() == 2
+    assert (
+        (tmp_path / "figures/gof_combined_histogram.pdf")
+        .read_bytes()
+        .startswith(b"%PDF")
+    )

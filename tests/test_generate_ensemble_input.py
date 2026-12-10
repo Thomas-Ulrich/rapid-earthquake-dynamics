@@ -4,13 +4,17 @@
 import glob
 import os
 import shutil
-from unittest.mock import patch
+import sys
+from unittest.mock import Mock, call, patch
 
+import numpy as np
 import pytest
-import yaml
 
-from dynworkflow import generate_ensemble_input
-from kinematic_models import project_fault_tractions_onto_asagi_grid
+from dynworkflow import cli
+from kinematic_models.project_fault_tractions_onto_asagi_grid import (
+    AffineMap,
+    gridto2Dlocal,
+)
 
 
 @pytest.fixture
@@ -37,50 +41,19 @@ def step2_test_env(tmp_path):
     os.chdir(old_cwd)
 
 
-def test_step2_workflow(step2_test_env):
-    # Load config
-    with open("derived_config.yaml", "r") as f:
-        config_dict = yaml.safe_load(f)
-    fault_mesh_size = config_dict["fault_mesh_size"]
-
-    # Find correct fl33_file
-    fl33_file_candidates = [
-        "output_fl33/fl33-fault.xdmf",
-        "output/fl33-fault.xdmf",
-        "extracted_output/fl33_extracted-fault.xdmf",
-    ]
-
-    try:
-        fl33_file = next(f for f in fl33_file_candidates if os.path.exists(f))
-    except StopIteration:
-        raise FileNotFoundError(
-            (
-                "None of the fl33-fault.xdmf files were found "
-                "in the expected directories."
-            )
-        )
-
-    # Run the functions
-    project_fault_tractions_onto_asagi_grid.generate_input_files(
-        fl33_file,
-        fault_mesh_size / 2,
-        use_median_of_n_time_steps=1,
-        gaussian_kernel=fault_mesh_size,
-        taper=None,
-        paraview_readable=None,
-    )
-
-    assert os.path.exists("yaml_files/Ts0Td0.yaml")
-    for k in range(1, 5):
-        assert os.path.exists(f"ASAGI_files/basic_inversion{k}_3_cubic.nc")
-
+def test_step2_workflow(step2_test_env, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["redyn", "gen-dr-inputs"])
     with patch(
         "dynworkflow.estimate_nucleation_radius.compute_critical_nucleation",
         side_effect=lambda _fault, _material, _slip, fault_files, _hypo: [
             1000 for _ in fault_files
         ],
     ):
-        generate_ensemble_input.generate()
+        cli.main()
+
+    assert os.path.exists("yaml_files/Ts0Td0.yaml")
+    for k in range(1, 5):
+        assert os.path.exists(f"ASAGI_files/basic_inversion{k}_3_cubic.nc")
 
     # Check that there are 12 parameters files
     param_files = sorted(glob.glob("parameters_dyn_*.par"))
@@ -94,3 +67,30 @@ def test_step2_workflow(step2_test_env):
         assert os.path.basename(param_file).startswith(
             expected_prefix
         ), f"Unexpected filename: {param_file}"
+
+
+def test_traction_median_ignores_last_terminator_frame():
+    centers = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]])
+    mapping = AffineMap(np.array([1, 0, 0]), np.array([0, 1, 0]), 0, 0)
+    reader = Mock()
+    reader.ReadNdt.return_value = 4
+    reader.ReadTimes.return_value = [0, 1, 2, 3]
+    samples = [1e6, 3e6, 9e6, 100e6]
+    reader.ReadData.side_effect = lambda name, i: np.full(4, samples[i])
+
+    _, grids = gridto2Dlocal(
+        reader,
+        centers,
+        [1, 1],
+        0.5,
+        mapping,
+        ["Ts"],
+        np.arange(4),
+        use_median_of_n_time_steps=2,
+        gaussian_kernel=None,
+        edge_clearance=None,
+        taper=None,
+    )
+
+    np.testing.assert_allclose(grids[0], np.full((3, 3), 6e6))
+    assert reader.ReadData.call_args_list == [call("Ts", 1), call("Ts", 2)]

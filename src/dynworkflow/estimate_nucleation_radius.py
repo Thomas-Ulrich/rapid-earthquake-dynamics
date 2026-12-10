@@ -156,11 +156,7 @@ def compute_area_crit(centers, tags, G, CG, fault_yaml, fmin_interpf):
         L = 0.624 * CG / (strength_drop / Dc)
     area_uenishi = np.pi * L**2
     area_galis = (
-        np.pi**3
-        * strength_drop**2
-        * G**2
-        * Dc**2
-        / (16.0 * fmin**4 * stress_drop**4)
+        np.pi**3 * strength_drop**2 * G**2 * Dc**2 / (16.0 * fmin**4 * stress_drop**4)
     )
     area_crit = np.maximum(area_uenishi, area_galis)
     area_crit[~valid] = np.inf
@@ -197,9 +193,8 @@ def compute_critical_nucleation_one_file(
     # (as in the original script); the result is the first one satisfying the criterion
     reached = False
     if k < len(cumsum):
-        nuc_radius = max(
-            min_radius, np.ceil(dist[order][k] / radius_step) * radius_step
-        )
+        steps = max(0, np.ceil((dist[order][k] - min_radius) / radius_step))
+        nuc_radius = min_radius + steps * radius_step
         reached = nuc_radius <= max_radius
     if not reached:
         # we still try with the largest candidate radius, even if it may not nucleate
