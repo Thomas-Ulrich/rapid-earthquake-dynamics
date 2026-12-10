@@ -191,9 +191,34 @@ def add_parser(subparsers):
 
     parser.add_argument(
         "--mode",
-        choices=["grid_search", "latin_hypercube", "picked_models"],
+        choices=[
+            "grid_search",
+            "latin_hypercube",
+            "picked_models",
+            "eki",
+            "score_search",
+        ],
         default="grid_search",
         help="Sampling strategy for DR input generation.",
+    )
+
+    parser.add_argument(
+        "--nsamples",
+        type=int,
+        default=32,
+        help="Batch size for latin_hypercube, eki or score_search.",
+    )
+    parser.add_argument(
+        "--score_search_seed",
+        type=int,
+        default=0,
+        help="Random seed for score_search proposals.",
+    )
+    parser.add_argument(
+        "--eki_seed",
+        type=int,
+        default=0,
+        help="Random seed for the initial EKI ensemble.",
     )
 
     parser.add_argument(

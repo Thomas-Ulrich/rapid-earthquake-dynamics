@@ -16,7 +16,7 @@ import yaml
 from obspy.signal.cross_correlation import correlate, xcorr_max
 from scipy import integrate
 
-from dynworkflow import step1_args
+from dynworkflow import score_search, step1_args
 from dynworkflow.plot_utils import plot_combined_gof_plot, plot_moment_rates
 from dynworkflow.stf_loader import read_usgs_moment_rate, trim_trailing_zero
 
@@ -531,6 +531,13 @@ def main(args):
         .split("_compacted-fault.xdmf")[0]
         .split("-fault.xdmf")[0]
     )
+    if input_config_dict.get("mode") == "score_search":
+        missing = [comp for comp in gof_components if comp not in component_used]
+        if missing or not component_used:
+            raise ValueError(f"Cannot score the search with missing metrics: {missing}")
+        result_df[["sim_id", "combined_gof"]].to_csv(
+            score_search.SCORES_FILE, index=False
+        )
     result_df.to_pickle("compiled_results.pkl")
     print(result_df.to_string())
 

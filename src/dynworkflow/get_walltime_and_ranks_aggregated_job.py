@@ -36,6 +36,12 @@ def parse_parameter_string(param_str):
 def get_simulation_batch_size():
     with open("input_config.yaml", "r") as f:
         input_config = yaml.safe_load(f)
+    if input_config.get("mode") in ("eki", "latin_hypercube", "score_search"):
+        size = input_config.get("nsamples", 32)
+        minimum = 2 if input_config["mode"] in ("eki", "score_search") else 1
+        if isinstance(size, bool) or not isinstance(size, int) or size < minimum:
+            raise ValueError(f"nsamples must be an integer >= {minimum}")
+        return size
     parameters_structured = parse_parameter_string(input_config["parameters"])
     n_list = [len(parameters_structured[x]) for x in parameters_structured]
     product = reduce(operator.mul, n_list, 1)
@@ -217,7 +223,7 @@ def get_scaled_walltime_and_ranks(
     step_nodes = nodes_config["step"]
 
     max_nodes1 = (step_nodes * simulation_batch_size) // 3
-    max_nodes1 = min(max_nodes1, max_nodes)
+    max_nodes1 = min(max(min_nodes, max_nodes1), max_nodes)
     candidates = list(range(min_nodes, max_nodes1 + 1, step_nodes))
     safety_factor = 1.15
 
