@@ -43,6 +43,34 @@ make all python
 Finally update `path` under `synthetics` type `axitra` in:
 [this file](https://github.com/Thomas-Ulrich/rapid-earthquake-dynamics/blob/main/src/dynworkflow/input_files/waveforms_config_regional.tmpl.yaml)
 
+## Adding topography to the automatic mesh
+
+```bash
+redyn init --event_id nc75095651 --topography
+```
+
+The default free-surface mesh size target is 2,000 m. Set a different target
+with `--topography_mesh_size 1000`. The automatic download uses NOAA ETOPO 2022
+at 30 arc-seconds for targets of 1,500 m or more and 15 arc-seconds for smaller
+targets. It saves the NetCDF subset as `tmp/topography.nc`. For targets below
+the available grid spacing, supply a finer local grid to capture additional
+terrain detail.
+
+The target element size grows quadratically from the surface to a depth of two
+target spacings, then grows linearly with a continuous slope. Fault refinement
+can request smaller elements. Smaller targets refine the whole free surface
+and can substantially increase the number of tetrahedra.
+To use a local grid instead, pass `--topography relief.nc`. The NetCDF must
+cover the entire mesh footprint, including the 200 km padding around the
+fault. It needs one-dimensional geographic `lat` and `lon` (or `latitude`
+and `longitude`) axes and a 2D `elevation`, `z`, or `altitude`
+variable in metres, positive upward.
+
+The free surface follows the terrain on land and the seafloor offshore.
+The vertical mesh displacement tapers to zero at 20 km below sea level,
+so shallow parts of the fault move with the surrounding mesh. This model
+has no water layer. Omit `--topography` for the default flat mesh.
+
 ## Running the tests locally
 
 ```bash
