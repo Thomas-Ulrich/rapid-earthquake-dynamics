@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 import yaml
 
-from dynworkflow import generate_input_seissol_dr
+from dynworkflow import generate_ensemble_input
 from kinematic_models import project_fault_tractions_onto_asagi_grid
 
 
@@ -74,17 +74,13 @@ def test_step2_workflow(step2_test_env):
     for k in range(1, 5):
         assert os.path.exists(f"ASAGI_files/basic_inversion{k}_3_cubic.nc")
 
-    # Now patch compute_critical_nucleation inside generate_input_seissol_dr
     with patch(
-        "dynworkflow.generate_input_seissol_dr.compute_critical_nucleation"
-    ) as mock_compute:
-        # Define the fake output
-        mock_compute.side_effect = lambda fl33_file, *_args, **_kwargs: [
-            1000 for _ in range(len(fl33_file))
-        ]
-
-        # Now call generate() with the mock active
-        generate_input_seissol_dr.generate()
+        "dynworkflow.estimate_nucleation_radius.compute_critical_nucleation",
+        side_effect=lambda _fault, _material, _slip, fault_files, _hypo: [
+            1000 for _ in fault_files
+        ],
+    ):
+        generate_ensemble_input.generate()
 
     # Check that there are 12 parameters files
     param_files = sorted(glob.glob("parameters_dyn_*.par"))

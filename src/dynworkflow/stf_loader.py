@@ -15,7 +15,7 @@ def read_usgs_moment_rate(fname: str) -> np.ndarray:
 def trim_trailing_zero(mr_ref: np.ndarray) -> np.ndarray:
     """Trims trailing zeros from moment rate array."""
     last_index_non_zero = np.nonzero(mr_ref[:, 1])[0][-1]
-    return mr_ref[:last_index_non_zero, :]
+    return mr_ref[: last_index_non_zero + 1, :]
 
 
 def load_reference_stfs(

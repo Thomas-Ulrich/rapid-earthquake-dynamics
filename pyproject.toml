@@ -62,3 +62,7 @@ local_scheme = "dirty-tag"
 [project.scripts]
 kimo = "kinematic_models.cli:main"
 redyn = "dynworkflow.cli:main"
+
+[tool.pytest.ini_options]
+# CI mounts the checkout over a Docker image that also has redyn installed.
+pythonpath = ["src"]
