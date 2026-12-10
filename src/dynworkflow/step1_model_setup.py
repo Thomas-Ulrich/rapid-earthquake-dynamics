@@ -329,7 +329,7 @@ def run_step1(args):
         mesh_file = "tmp/mesh.puml.h5"
     else:
         mesh_file = shutil.copy(mesh_arg, "tmp")
-        mesh_xdmf_file = mesh_arg.split("puml.h5")[0] + ".xdmf"
+        mesh_xdmf_file = mesh_arg.removesuffix(".puml.h5") + ".xdmf"
         shutil.copy(mesh_xdmf_file, "tmp")
     derived_config |= {
         "mesh_file": mesh_file,
@@ -411,7 +411,7 @@ def select_station_and_download_waveforms():
         mesh_xdmf_file = "tmp/mesh.xdmf"
     else:
         mesh_file = "tmp/" + os.path.basename(mesh_file)
-        mesh_xdmf_file = mesh_file.split("puml.h5")[0] + ".xdmf"
+        mesh_xdmf_file = mesh_file.removesuffix(".puml.h5") + ".xdmf"
 
     mesh_prefix = os.path.basename(mesh_xdmf_file).split(".xdmf")[0]
 

@@ -82,7 +82,9 @@ def compute_tractions(dicStress, un):
     return outDict
 
 
-def compute_Gc(fault_filename, yaml_filename, generate_fault_output):
+def compute_Gc(
+    fault_filename, yaml_filename, generate_fault_output, *, ref_vector=None
+):
     sx = SeissolxdmfExtended(fault_filename)
     centers = sx.ComputeCellCenters()
     tags = sx.ReadFaultTags()
@@ -92,13 +94,11 @@ def compute_Gc(fault_filename, yaml_filename, generate_fault_output):
         out = easi.evaluate_model(centers, tags, parameters, yaml_filename)
     except ValueError:
         # T_n not given: computing from s_ij then
-        if not args.ref_vector:
+        if ref_vector is None:
             raise ValueError(
                 "ref_vector has to be defined for computing tractions from stress"
             )
-        else:
-            ref_vector = [float(v) for v in args.ref_vector[0].split(",")]
-        print(f"[T_s, T_d, T_n] not found in {args.yaml_filename}, using s_ij")
+        print(f"T_n not found in {yaml_filename}, using the stress tensor")
         dicStress = easi.evaluate_model(
             centers,
             tags,
@@ -179,6 +179,9 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
+    ref_vector = (
+        [float(v) for v in args.ref_vector[0].split(",")] if args.ref_vector else None
+    )
     folder = args.output_folder
     print(folder)
     models = sorted(glob.glob(f"{folder}*-fault.xdmf"))
@@ -195,7 +198,12 @@ if __name__ == "__main__":
         if len(base_name.split("dyn_")) < 2:
             continue
         yaml_filename = "yaml_files/fault_" + base_name.split("dyn_")[1] + ".yaml"
-        Gc = compute_Gc(fault_filename, yaml_filename, args.generate_fault_output)
+        Gc = compute_Gc(
+            fault_filename,
+            yaml_filename,
+            args.generate_fault_output,
+            ref_vector=ref_vector,
+        )
         pref = os.path.basename(fault_filename)
         res[pref] = Gc / 1e6
 

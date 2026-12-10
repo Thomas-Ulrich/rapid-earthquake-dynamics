@@ -109,7 +109,7 @@ def extract_params_from_prefix(fname: str) -> dict:
     patterns = [
         r"dyn[/_-]([^_]+)_coh([\d.]+)_([\d.]+)_B([\d.]+)_C([\d.]+)_R([\d._]+)"
         r"(?:_[^_]+)?-energy.csv",
-        r"dyn[/_-]([^_]+)_B([\d.]+)_C([\d.]+)_R([\d._]+)(?:_[^_]+)?energy.csv",
+        r"dyn[/_-]([^_]+)_B([\d.]+)_C([\d.]+)_R([\d._]+)(?:_[^_]+)?-?energy\.csv$",
     ]
 
     for i in range(2):
@@ -196,6 +196,7 @@ def main(args):
     gof_component_to_name["slip_rate"] = "gof_slip_rate"
     gof_component_to_name["seismic_moment"] = "gof_M0"
 
+    config_dict = {}
     if os.path.exists("derived_config.yaml"):
         with open("derived_config.yaml", "r") as f:
             config_dict = yaml.safe_load(f)
@@ -276,7 +277,8 @@ def main(args):
     for name in parameter_names:
         results[name] = []
 
-    for i, fn in enumerate(energy_files):
+    energy_files_by_fault = {}
+    for fn in energy_files:
         df = pd.read_csv(fn)
         df = df.pivot_table(index="time", columns="variable", values="measurement")
         if len(df) < 2 or df["seismic_moment"].iloc[-1] == 0.0:
@@ -315,6 +317,7 @@ def main(args):
             results[name].append(out[name])
 
         results["faultfn"].append(faultfn)
+        energy_files_by_fault[faultfn] = fn
         max_shift_STF_sec = config_dict.get("max_shift_STF_sec")
         if max_shift_STF_sec is None:
             max_shift_STF_sec = 0.0
@@ -516,6 +519,12 @@ def main(args):
         drop=True
     )
 
+    ranked_faults = set(result_df["faultfn"])
+    ranked_energy_files = [
+        energy_file
+        for fault, energy_file in energy_files_by_fault.items()
+        if fault in ranked_faults
+    ]
     result_df["faultfn"] = result_df["faultfn"].apply(
         lambda x: os.path.basename(x)
         .split("_extracted-fault.xdmf")[0]
@@ -530,7 +539,7 @@ def main(args):
         varying_param[name] = len(np.unique(result_df[name].values)) > 1
 
     plot_moment_rates(
-        energy_files=energy_files,
+        energy_files=ranked_energy_files,
         result_df=result_df,
         args=args,
         ref_stfs=ref_stfs,

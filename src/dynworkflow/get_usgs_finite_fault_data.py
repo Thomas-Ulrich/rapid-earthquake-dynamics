@@ -104,10 +104,9 @@ def get_data(
     download_usgs_fsp=False,
     use_usgs_hypocenter=False,
 ):
-    if usgs_id_or_dtgeo_npy[-3:] == "npy":
-        usgs_id = retrieve_usgs_id_from_dtgeo_dict(
-            args.usgs_id_or_dtgeo_npy, min_magnitude
-        )
+    finite_fault_code = None
+    if usgs_id_or_dtgeo_npy.endswith(".npy"):
+        usgs_id = retrieve_usgs_id_from_dtgeo_dict(usgs_id_or_dtgeo_npy, min_magnitude)
     else:
         splited_code = usgs_id_or_dtgeo_npy.split("_")
         if len(splited_code) == 2:
@@ -116,7 +115,6 @@ def get_data(
             print(f"given code {finite_fault_code} describes a usgs finite fault model")
         elif len(splited_code) == 1:
             usgs_id = splited_code[0]
-            finite_fault_code = None
         else:
             raise ValueError("unexpected structure of usgs_code")
 

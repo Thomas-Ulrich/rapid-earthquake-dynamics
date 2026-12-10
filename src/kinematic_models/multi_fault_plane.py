@@ -115,7 +115,8 @@ class MultiFaultPlane:
                     fp.lon[j, i] = df["LON"][k]
                     fp.lat[j, i] = df["LAT"][k]
                     fp.depth[j, i] = df["Z"][k]
-                    fp.slip1[j, i] = df["SLIP"][k]
+                    # FSP slip is in metres; FaultPlane stores centimetres.
+                    fp.slip1[j, i] = 100.0 * df["SLIP"][k]
                     fp.rake_deg[j, i] = df["RAKE"][k]
                     fp.strike[j, i] = strike
                     fp.dip[j, i] = dip
