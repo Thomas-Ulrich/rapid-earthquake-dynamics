@@ -49,8 +49,17 @@ Finally update `path` under `synthetics` type `axitra` in:
 redyn init --event_id nc75095651 --topography
 ```
 
-This downloads the mesh footprint from NOAA ETOPO 2022 at 30 arc-seconds
-(approximately 1 km) and saves the NetCDF subset as `tmp/topography.nc`.
+The default free-surface mesh size target is 2,000 m. Set a different target
+with `--topography_mesh_size 1000`. The automatic download uses NOAA ETOPO 2022
+at 30 arc-seconds for targets of 1,500 m or more and 15 arc-seconds for smaller
+targets. It saves the NetCDF subset as `tmp/topography.nc`. For targets below
+the available grid spacing, supply a finer local grid to capture additional
+terrain detail.
+
+The target element size grows quadratically from the surface to a depth of two
+target spacings, then grows linearly with a continuous slope. Fault refinement
+can request smaller elements. Smaller targets refine the whole free surface
+and can substantially increase the number of tetrahedra.
 To use a local grid instead, pass `--topography relief.nc`. The NetCDF must
 cover the entire mesh footprint, including the 200 km padding around the
 fault. It needs one-dimensional geographic `lat` and `lon` (or `latitude`

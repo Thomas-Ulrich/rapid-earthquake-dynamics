@@ -179,7 +179,14 @@ def add_parser(subparsers):
         const="auto",
         metavar="NETCDF",
         help="Add topography and bathymetry to the automatic mesh. "
-        "Downloads NOAA ETOPO 2022 at 30 arc-seconds if no NetCDF is supplied.",
+        "Downloads NOAA ETOPO 2022 if no NetCDF is supplied.",
+    )
+
+    parser.add_argument(
+        "--topography_mesh_size",
+        type=float,
+        metavar="METRES",
+        help="Target free-surface element size with --topography (default: 2000 m).",
     )
 
     parser.add_argument(

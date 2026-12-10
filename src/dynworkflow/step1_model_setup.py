@@ -154,6 +154,9 @@ def run_step1(args):
         mesh_arg = os.path.abspath(mesh_arg)
 
     topography = getattr(args, "topography", None)
+    topography_mesh_size = getattr(args, "topography_mesh_size", None)
+    if topography_mesh_size is not None and topography is None:
+        raise ValueError("--topography_mesh_size requires --topography")
     if topography is not None and mesh_arg != "auto":
         raise ValueError("--topography requires --mesh auto")
     if topography not in (None, "auto"):
@@ -317,6 +320,7 @@ def run_step1(args):
             vertex_union_tolerance=args.gmsh_vertex_union_tolerance,
             topography=topography,
             projection=projection,
+            topography_mesh_size=topography_mesh_size,
         )
         result = os.system("pumgen -s msh4 tmp/mesh.msh")
         if result != 0:

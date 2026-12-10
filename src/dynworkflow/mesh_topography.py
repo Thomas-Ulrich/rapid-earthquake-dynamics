@@ -11,7 +11,9 @@ from pyproj import Transformer
 from scipy.interpolate import RegularGridInterpolator
 
 
-ETOPO_URL = "https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_30s.nc"
+ETOPO_URL = (
+    "https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_{resolution}s.nc"
+)
 SURFACE_FILE = Path("tmp/mesh_free_surface.npz")
 
 
@@ -19,23 +21,25 @@ def _longitude_near(lon, center):
     return center + (lon - center + 180) % 360 - 180
 
 
-def _download_relief(west, east, south, north):
+def _download_relief(west, east, south, north, *, resolution):
     # The NOAA grid is pixel-registered and uses longitudes from 0 to 360.
     # Split the request at Greenwich if the footprint spans the longitude seam.
     first_band = int(np.floor(west / 360))
     last_band = int(np.floor(east / 360))
     tiles = []
+    url = ETOPO_URL.format(resolution=resolution)
     for band in range(first_band, last_band + 1):
         lon0 = max(0, west - 360 * band)
         lon1 = min(360, east - 360 * band)
         query = f"z[({south:.6f}):({north:.6f})][({lon0:.6f}):({lon1:.6f})]"
         print(
-            f"Downloading ETOPO 2022 relief for {lon0:.2f}–{lon1:.2f}°E, "
+            f"Downloading ETOPO 2022 ({resolution} arc-seconds) "
+            f"for {lon0:.2f}–{lon1:.2f}°E, "
             f"{south:.2f}–{north:.2f}°N",
             flush=True,
         )
         try:
-            response = requests.get(f"{ETOPO_URL}?{query}", timeout=(10, 90))
+            response = requests.get(f"{url}?{query}", timeout=(10, 90))
             response.raise_for_status()
         except requests.RequestException as exc:
             raise RuntimeError(
@@ -47,7 +51,7 @@ def _download_relief(west, east, south, north):
     return xr.concat(tiles, dim="longitude") if len(tiles) > 1 else tiles[0]
 
 
-def load_relief(source, projection, bounds):
+def load_relief(source, projection, bounds, *, mesh_size=2_000):
     """Return a bilinear elevation sampler for projected XY coordinates."""
     inverse = Transformer.from_crs(projection, "EPSG:4326", always_xy=True)
     x0, y0, x1, y1 = bounds
@@ -63,7 +67,11 @@ def load_relief(source, projection, bounds):
     grid_bounds = (west, south, east, north)
     if source == "auto":
         relief = _download_relief(
-            west - 0.03, east + 0.03, max(-90, south - 0.03), min(90, north + 0.03)
+            west - 0.03,
+            east + 0.03,
+            max(-90, south - 0.03),
+            min(90, north + 0.03),
+            resolution=15 if mesh_size < 1_500 else 30,
         )
         relief.to_netcdf("tmp/topography.nc", engine="scipy")
         relief = _subset_relief(relief, center, grid_bounds)
