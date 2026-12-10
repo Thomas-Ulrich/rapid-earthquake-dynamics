@@ -103,7 +103,8 @@ def process_parser(args):
         args = argparse.Namespace(**args_dict)
 
     print("Using parameters:")
-    for k, v in args_dict.items():
+    for k in sorted(args_dict, key=str.casefold):
+        v = args_dict[k]
         print(f"  {k}: {v}")
 
     return args
