@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2024–2025 Thomas Ulrich
 
+set -eo pipefail
+
 echo parameters_fl33.par >fl33.txt
-script_dir=../rapid-earthquake-dynamics/
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+score_batches=${REDYN_SCORE_BATCHES:-0}
 
 # Function to wait for a job to finish
 wait_for_job() {
@@ -24,7 +27,7 @@ wait_for_job() {
 get_dependency() {
   local prev_job_id=$1
   if [[ -n "$prev_job_id" ]]; then
-    echo "--dependency=afterok:$prev_job_id"
+    echo "--dependency=afterok:$prev_job_id --kill-on-invalid-dep=yes"
   else
     echo ""
   fi
@@ -35,7 +38,7 @@ get_resources() {
   local logfile=$1
   local max_hours=$2
 
-  output=$(${script_dir}/src/dynworkflow/get_walltime_and_ranks_aggregated_job.py "$logfile" --max_hours "$max_hours")
+  output=$("$script_dir/src/dynworkflow/get_walltime_and_ranks_aggregated_job.py" "$logfile" --max_hours "$max_hours")
   walltime=$(echo "$output" | grep "Walltime:" | awk '{print $2}')
   nodes=$(echo "$output" | grep "Chosen nodes:" | awk '{print $3}')
   nodes_per_sim=$(echo "$output" | grep "Nodes per sim:" | awk '{print $4}')
@@ -103,54 +106,84 @@ if [[ "$start_from" == "job1" || "$start_from" == "all" ]]; then
   if [[ -n "$job1_log_file" ]]; then
     echo "Using provided job log file: $job1_log_file"
   else
-    job1_id=$(sbatch "${script_dir}/scripts/${supercomputer}/job_test.sh" fl33.txt | awk '{print $NF}')
+    pseudo_wait=()
+    if ((score_batches)); then
+      echo "Submitting and waiting for the pseudo-static job"
+      pseudo_wait=(--wait)
+    fi
+    job1_id=$(sbatch "${pseudo_wait[@]}" "${script_dir}/scripts/${supercomputer}/job_test.sh" fl33.txt | awk '{print $NF}')
     echo "Submitted pseudo-static job with ID: $job1_id"
-    wait_for_job "$job1_id"
+    if ((!score_batches)); then
+      wait_for_job "$job1_id"
+    fi
+    job1_log_file="logs/${job1_id}.fl33.out"
   fi
 fi
 
-# Step 2: Get walltime/nodes and create parameters
-if [[ "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "all" ]]; then
-  if [[ -n "$job1_log_file" ]]; then
-    get_resources "$job1_log_file" "$max_hours"
-  else
-    get_resources "logs/${job1_id}.fl33.out" "$max_hours"
-  fi
-  job2_id=$(sbatch --partition=$PARTITION1 ${script_dir}/scripts/${supercomputer}/create_parameters.sh | awk '{print $NF}')
-else
-  echo "Skipping job1/job2 setup."
-fi
-
-# Step 3: Aggregated job
-if [[ "$start_from" == "job3" || "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "all" ]]; then
-
-  if [[ "$start_from" == "job3" ]]; then
+submit_batch() {
+  local job2_id="" job3_id="" job4_id="" job5_id dep
+  # Step 2: Get walltime/nodes and create parameters
+  if [[ "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "all" ]]; then
     if [[ -n "$job1_log_file" ]]; then
       get_resources "$job1_log_file" "$max_hours"
     else
-      echo "error job1_log_file ($job1_log_file) is not set or does not exist"
-      exit 1
+      get_resources "logs/${job1_id}.fl33.out" "$max_hours"
     fi
+    job2_id=$(sbatch --partition=$PARTITION1 "${script_dir}/scripts/${supercomputer}/create_parameters.sh" | awk '{print $NF}')
+  else
+    echo "Skipping job1/job2 setup."
   fi
 
-  dep=$(get_dependency "$job2_id")
-  job3_id=$(sbatch --time=$walltime --nodes=$nodes $dep \
-    ${script_dir}/scripts/${supercomputer}/aggregated_jobs.sh part_1.txt ${nodes_per_sim} | awk '{print $NF}')
-  echo "Submitted job3: $job3_id"
-fi
+  # Step 3: Aggregated job
+  if [[ "$start_from" == "job3" || "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "all" ]]; then
 
-# Step 4: Compact output
-if [[ "$start_from" == "job4" || "$start_from" == "job3" || "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "all" ]]; then
-  dep=$(get_dependency "$job3_id")
-  job4_id=$(sbatch --partition=$PARTITION2 $dep \
-    ${script_dir}/scripts/${supercomputer}/compact_output_and_generate_PS.sh | awk '{print $NF}')
-  echo "Submitted job4: $job4_id"
-fi
+    if [[ "$start_from" == "job3" ]]; then
+      if [[ -n "$job1_log_file" ]]; then
+        get_resources "$job1_log_file" "$max_hours"
+      else
+        echo "error job1_log_file ($job1_log_file) is not set or does not exist"
+        exit 1
+      fi
+    fi
 
-# Step 5: Generate synthetic data
-if [[ "$start_from" == "job5" || "$start_from" == "job4" || "$start_from" == "job3" || "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "all" ]]; then
-  dep=$(get_dependency "$job4_id")
-  job5_id=$(sbatch --partition=$PARTITION2 $dep \
-    ${script_dir}/scripts/${supercomputer}/generate_syn.sh | awk '{print $NF}')
-  echo "Submitted job5: $job5_id"
+    dep=$(get_dependency "$job2_id")
+    job3_id=$(sbatch --time=$walltime --nodes=$nodes $dep \
+      "${script_dir}/scripts/${supercomputer}/aggregated_jobs.sh" part_1.txt ${nodes_per_sim} | awk '{print $NF}')
+    echo "Submitted job3: $job3_id"
+  fi
+
+  # Step 4: Compact output
+  if [[ "$start_from" == "job4" || "$start_from" == "job3" || "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "all" ]]; then
+    dep=$(get_dependency "$job3_id")
+    job4_id=$(sbatch --partition=$PARTITION2 $dep \
+      "${script_dir}/scripts/${supercomputer}/compact_output_and_generate_PS.sh" | awk '{print $NF}')
+    echo "Submitted job4: $job4_id"
+  fi
+
+  # Step 5: Generate synthetic data
+  if [[ "$start_from" == "job5" || "$start_from" == "job4" || "$start_from" == "job3" || "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "all" ]]; then
+    dep=$(get_dependency "$job4_id")
+    if ((score_batches)); then
+      echo "Submitting and waiting for job5 (metrics and ranking)"
+      if ! sbatch --wait --partition="$PARTITION2" $dep \
+        "${script_dir}/scripts/${supercomputer}/generate_syn.sh"; then
+        echo "Batch $batch failed. Check the Slurm logs before resuming." >&2
+        exit 1
+      fi
+    else
+      job5_id=$(sbatch --partition=$PARTITION2 $dep \
+        "${script_dir}/scripts/${supercomputer}/generate_syn.sh" | awk '{print $NF}')
+      echo "Submitted job5: $job5_id"
+    fi
+  fi
+}
+
+if ((score_batches)); then
+  for ((batch = 1; batch <= score_batches; batch++)); do
+    echo "Score search batch $batch/$score_batches"
+    submit_batch
+    start_from="job2"
+  done
+else
+  submit_batch
 fi
