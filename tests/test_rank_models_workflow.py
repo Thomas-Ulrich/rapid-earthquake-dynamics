@@ -46,6 +46,7 @@ def test_rank_models_cli_combines_scores_and_ignores_zero_moment_runs(
         yaml.safe_dump(
             {
                 "parameters": "B=0.9 C=0.1,0.2 R=0.55,0.65 cohesion=0,0,1",
+                "mode": "score_search",
                 "gof_components": components,
                 "teleseismic_body_wf_components": "p 2, s",
                 "teleseismic_surface_wf_components": "g",
@@ -98,6 +99,9 @@ def test_rank_models_cli_combines_scores_and_ignores_zero_moment_runs(
 
     result = pd.read_pickle("compiled_results.pkl")
     assert result["sim_id"].tolist() == [1, 2, 3, 4]
+    pd.testing.assert_frame_equal(
+        pd.read_csv("model_scores.csv"), result[["sim_id", "combined_gof"]]
+    )
     winner = result.iloc[0]
     assert winner["gof_MRF"] == pytest.approx(1.0)
     assert winner["gof_body_wf"] == pytest.approx(0.8)

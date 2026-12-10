@@ -36,9 +36,9 @@ def parse_parameter_string(param_str):
 def get_simulation_batch_size():
     with open("input_config.yaml", "r") as f:
         input_config = yaml.safe_load(f)
-    if input_config.get("mode") in ("eki", "latin_hypercube"):
+    if input_config.get("mode") in ("eki", "latin_hypercube", "score_search"):
         size = input_config.get("nsamples", 32)
-        minimum = 2 if input_config["mode"] == "eki" else 1
+        minimum = 2 if input_config["mode"] in ("eki", "score_search") else 1
         if isinstance(size, bool) or not isinstance(size, int) or size < minimum:
             raise ValueError(f"nsamples must be an integer >= {minimum}")
         return size

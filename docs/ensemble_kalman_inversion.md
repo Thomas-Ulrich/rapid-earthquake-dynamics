@@ -129,3 +129,25 @@ again with resources appropriate to `nsamples`.
 
 Use a separate event directory to start a new inversion with changed bounds,
 observations or ensemble size, preserving the previous run and its outputs.
+
+## Search using ranked goodness-of-fit scores
+
+Use `mode: score_search` to maximize the existing weighted `combined_gof`
+score. Set `nsamples` and the parameter bounds as above. Use
+`score_search_seed` to set the random seed. Keep the bounds, fixed cohesion,
+batch size, selected metrics, and metric weights consistent across batches.
+
+1. Run `redyn gen-dr-inputs` and submit the simulations in `part_1.txt`.
+   The first batch uses Latin hypercube sampling.
+2. Process the synthetics and compute the configured waveform, slip, or
+   other metrics using the usual postprocessing steps.
+3. Run `redyn metrics rank-models output` (or use your directory containing
+   the ranked outputs). Keep all previous simulations in the ranking.
+   This writes `model_scores.csv`, with one combined score per simulation.
+4. Run `redyn gen-dr-inputs` again. It requires a finite score for each
+   previous member. Most proposals sample a shrinking neighborhood of the
+   best model so far. The rest continue to explore the full bounds.
+
+Review the ranked fits between batches and stop when the improvement or
+simulation budget is exhausted. This search uses the configured scores
+directly and does not require the EKI observation and prediction CSVs.

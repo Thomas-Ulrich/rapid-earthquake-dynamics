@@ -18,6 +18,7 @@ from pyproj import Transformer
 from scipy.stats import qmc
 
 from dynworkflow import step1_args
+from dynworkflow import score_search
 from dynworkflow.ensemble_kalman import prepare_ensemble, save_config
 
 
@@ -81,7 +82,14 @@ def generate_param_df(
     cohesion_values = parameters_structured["cohesion"]
     cohesion_ids = list(range(len(cohesion_values)))
 
-    if mode == "eki":
+    if mode == "score_search":
+        ensemble = score_search.propose_batch(
+            input_config, derived_config, names_no_cohesion, first_simulation_id
+        )
+        pars = np.column_stack((np.zeros(len(ensemble)), ensemble))
+        labels = ["cohesion_idx"] + names_no_cohesion
+
+    elif mode == "eki":
         ensemble = prepare_ensemble(
             input_config, derived_config, names_no_cohesion, first_simulation_id
         )
