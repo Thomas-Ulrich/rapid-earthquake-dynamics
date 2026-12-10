@@ -55,9 +55,10 @@ if __name__ == "__main__":
         "excluded with strength_drop <= 0)."
     )
 
-    print(f"Writing output to {args.output}...")
+    output_prefix = args.output.removesuffix(".xdmf")
+    print(f"Writing output to {output_prefix}.xdmf...")
     sxw.write(
-        args.output,
+        output_prefix,
         sx.xyz,
         sx.connect,
         {

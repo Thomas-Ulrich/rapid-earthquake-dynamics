@@ -31,11 +31,10 @@ def generate_waveform_config_file(
     # (file with the dens key would be a 1D velocity model from wisp)
     fn_json = next((f for f in glob.glob("tmp/*.json") if has_no_dens_key(f)), None)
 
-    if fn_json:
-        with open(fn_json, "r") as f:
-            jsondata = json.load(f)
-    else:
-        print("No USGS JSON file found.")
+    if fn_json is None:
+        raise FileNotFoundError("No USGS event JSON file found in tmp/")
+    with open(fn_json, "r") as f:
+        jsondata = json.load(f)
 
     code = get_value_from_usgs_data(jsondata, "code")
     origin = get_value_from_usgs_data(jsondata, "origin")

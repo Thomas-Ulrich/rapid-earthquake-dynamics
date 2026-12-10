@@ -197,9 +197,8 @@ def compute_critical_nucleation_one_file(
     # (as in the original script); the result is the first one satisfying the criterion
     reached = False
     if k < len(cumsum):
-        nuc_radius = max(
-            min_radius, np.ceil(dist[order][k] / radius_step) * radius_step
-        )
+        steps = max(0, np.ceil((dist[order][k] - min_radius) / radius_step))
+        nuc_radius = min_radius + steps * radius_step
         reached = nuc_radius <= max_radius
     if not reached:
         # we still try with the largest candidate radius, even if it may not nucleate

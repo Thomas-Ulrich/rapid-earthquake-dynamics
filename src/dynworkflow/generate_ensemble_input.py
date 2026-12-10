@@ -87,8 +87,8 @@ def generate_param_df(
             values = parameters_structured[name]
             bounds[name] = (min(values), max(values))
 
-        l_bounds = [bounds[name][0] for name in names_no_cohesion]
-        u_bounds = [bounds[name][1] for name in names_no_cohesion]
+        l_bounds = np.array([bounds[name][0] for name in names_no_cohesion])
+        u_bounds = np.array([bounds[name][1] for name in names_no_cohesion])
 
         # cohesion is fixed in this appraoch
         cohesion_values = parameters_structured["cohesion"]
@@ -105,7 +105,7 @@ def generate_param_df(
         sampler = qmc.LatinHypercube(d=len(names_no_cohesion), seed=seed)
         nsample = input_config["nsamples"]
         sample = sampler.random(n=nsample)
-        pars = qmc.scale(sample, l_bounds, u_bounds)
+        pars = l_bounds + sample * (u_bounds - l_bounds)
         pars = np.around(pars, decimals=3)
         # first column: cohesion index (a single cohesion in this mode)
         pars = np.hstack((np.zeros((nsample, 1)), pars))

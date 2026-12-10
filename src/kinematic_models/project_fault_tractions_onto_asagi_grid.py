@@ -95,19 +95,18 @@ def gridto2Dlocal(
 
     lgridded_myData = []
     times = sx.ReadTimes()
+    use_median = use_median_of_n_time_steps > 1 and ndt > 1
+    # The final frame can be a terminator frame. Keep it when it is the only one.
+    first_step = max(0, ndt - 1 - use_median_of_n_time_steps) if use_median else ndt - 1
+    end_step = ndt - 1 if use_median else ndt
     print(
-        f"The fault tractions are evaluated from the median of the last "
-        f"{use_median_of_n_time_steps} time steps "
-        f"({times[max(0, ndt - use_median_of_n_time_steps - 1)]} to {times[ndt - 2]}s)"
+        f"The fault tractions are evaluated from {end_step - first_step} time steps "
+        f"({times[first_step]} to {times[end_step - 1]}s)"
     )
     for dataName in ldataName:
-        # Read Data
-        use_median = use_median_of_n_time_steps > 1
         if use_median:
             data_list = [
-                sx.ReadData(dataName, t)[ids]
-                # using ndt - 1 because the last time step is from the terminator
-                for t in range(max(0, ndt - 1 - use_median_of_n_time_steps), ndt - 1)
+                sx.ReadData(dataName, t)[ids] for t in range(first_step, end_step)
             ]
             data_array = np.stack(data_list)
             myData = np.median(data_array, axis=0)
