@@ -156,7 +156,11 @@ def compute_area_crit(centers, tags, G, CG, fault_yaml, fmin_interpf):
         L = 0.624 * CG / (strength_drop / Dc)
     area_uenishi = np.pi * L**2
     area_galis = (
-        np.pi**3 * strength_drop**2 * G**2 * Dc**2 / (16.0 * fmin**4 * stress_drop**4)
+        np.pi**3
+        * strength_drop**2
+        * G**2
+        * Dc**2
+        / (16.0 * fmin**4 * stress_drop**4)
     )
     area_crit = np.maximum(area_uenishi, area_galis)
     area_crit[~valid] = np.inf
