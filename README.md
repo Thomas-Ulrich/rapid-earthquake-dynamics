@@ -43,6 +43,25 @@ make all python
 Finally update `path` under `synthetics` type `axitra` in:
 [this file](https://github.com/Thomas-Ulrich/rapid-earthquake-dynamics/blob/main/src/dynworkflow/input_files/waveforms_config_regional.tmpl.yaml)
 
+## Adding topography to the automatic mesh
+
+```bash
+redyn init --event_id nc75095651 --topography
+```
+
+This downloads the mesh footprint from NOAA ETOPO 2022 at 30 arc-seconds
+(approximately 1 km) and saves the NetCDF subset as `tmp/topography.nc`.
+To use a local grid instead, pass `--topography relief.nc`. The NetCDF must
+cover the entire mesh footprint, including the 200 km padding around the
+fault. It needs one-dimensional geographic `lat` and `lon` (or `latitude`
+and `longitude`) axes and a 2D `elevation`, `z`, or `altitude`
+variable in metres, positive upward.
+
+The free surface follows the terrain on land and the seafloor offshore.
+The vertical mesh displacement tapers to zero at 20 km below sea level,
+so shallow parts of the fault move with the surrounding mesh. This model
+has no water layer. Omit `--topography` for the default flat mesh.
+
 ## Running the tests locally
 
 ```bash

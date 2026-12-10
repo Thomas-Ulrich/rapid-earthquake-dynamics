@@ -14,13 +14,36 @@ import pyvista as pv
 import vtk
 
 
-def generate(h_domain, h_fault, interactive, vertex_union_tolerance):
+def generate(
+    h_domain,
+    h_fault,
+    interactive,
+    vertex_union_tolerance,
+    *,
+    topography=None,
+    projection=None,
+):
+    gmsh.initialize()
+    try:
+        _generate(
+            h_domain,
+            h_fault,
+            interactive,
+            vertex_union_tolerance,
+            topography,
+            projection,
+        )
+    finally:
+        gmsh.finalize()
+
+
+def _generate(
+    h_domain, h_fault, interactive, vertex_union_tolerance, topography, projection
+):
     # domain dimensions
     length_added = 200e3
     z0, z1 = -length_added, 0
     # z0, z1 = -length_added, 5e3
-
-    gmsh.initialize()
 
     gmsh.model.add("finite-fault")
 
@@ -209,17 +232,33 @@ def generate(h_domain, h_fault, interactive, vertex_union_tolerance):
 
     gmsh.model.addPhysicalGroup(3, [1], 1)
     gmsh.option.setNumber("Mesh.Algorithm3D", 10)
+    if topography is not None:
+        from dynworkflow.mesh_topography import deform_mesh, load_relief
+
+        relief = load_relief(topography, projection, (x0, y0, x1, y1))
+
+        def surface_size(dim, tag, x, y, z, size):
+            return min(size, 2_000 + 0.5 * abs(z))
+
+        # Grade away from the surface explicitly instead of propagating its
+        # fine size through the entire 200 km deep volume.
+        gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
+        gmsh.model.mesh.setSizeCallback(surface_size)
+
     gmsh.model.mesh.generate(2)
 
     if not os.path.exists("tmp"):
         os.makedirs("tmp")
-    gmsh.write("tmp/mesh2d.stl")
+    if topography is None:
+        gmsh.write("tmp/mesh2d.stl")
     gmsh.model.mesh.generate(3)
+    if topography is not None:
+        deform_mesh(relief, tags[1])
+        gmsh.write("tmp/mesh2d.stl")
     gmsh.write("tmp/mesh.msh")
 
     if interactive:
         gmsh.fltk.run()
-    gmsh.finalize()
 
 
 if __name__ == "__main__":

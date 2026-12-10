@@ -153,6 +153,13 @@ def run_step1(args):
     if mesh_arg not in ["auto"]:
         mesh_arg = os.path.abspath(mesh_arg)
 
+    topography = getattr(args, "topography", None)
+    if topography is not None and mesh_arg != "auto":
+        raise ValueError("--topography requires --mesh auto")
+    if topography not in (None, "auto"):
+        args.topography = str(Path(topography).resolve(strict=True))
+        topography = args.topography
+
     processed_MRFs = []
     for mrf in args.reference_moment_rate_functions:
         if mrf[0] == "auto":
@@ -308,6 +315,8 @@ def run_step1(args):
             h_fault=fault_mesh_size,
             interactive=False,
             vertex_union_tolerance=args.gmsh_vertex_union_tolerance,
+            topography=topography,
+            projection=projection,
         )
         result = os.system("pumgen -s msh4 tmp/mesh.msh")
         if result != 0:
@@ -446,6 +455,10 @@ def select_station_and_download_waveforms():
             "Done selecting stations. If you are not satisfied, change "
             "waveforms_config_regional.yaml"
         )
+    if config_dict.get("topography") is not None:
+        from dynworkflow.mesh_topography import place_surface_receivers
+
+        place_surface_receivers()
     if teleseismic_stations == "auto":
         select_stations(
             config_file="waveforms_config_teleseismic.yaml",
