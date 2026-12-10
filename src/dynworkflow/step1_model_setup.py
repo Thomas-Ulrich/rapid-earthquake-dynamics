@@ -457,6 +457,7 @@ def select_station_and_download_waveforms():
             store_format="mseed",
             azimuthal=True,
             station_kind="global",
+            min_p_snr=5.0,
         )
     if mesh_file != "auto":
         print("custom mesh: did you think of placing receiver according to topography?")
