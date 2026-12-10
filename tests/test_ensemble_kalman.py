@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 import yaml
 
+from dynworkflow import cli
 from dynworkflow import ensemble_kalman as eki
 from dynworkflow import step1_args
 from dynworkflow.ensemble_kalman_subparser import add_parser
@@ -259,11 +260,17 @@ def test_small_eki_batch_has_resource_candidate(monkeypatch):
     assert walltime and nodes == 1
 
 
-def test_generate_two_batches_with_real_templates(tmp_path, monkeypatch):
+def test_eki_cli_generates_two_batches_with_real_templates(tmp_path, monkeypatch):
     from dynworkflow import generate_ensemble_input as generator
+    from kinematic_models import project_fault_tractions_onto_asagi_grid
 
     monkeypatch.chdir(tmp_path)
-    # Native easi/SeisSol are replaced only at the expensive forward boundaries.
+    # Synthetic fault output stands in for the forward simulation.
+    monkeypatch.setattr(
+        project_fault_tractions_onto_asagi_grid,
+        "generate_input_files",
+        lambda *a, **kw: None,
+    )
     nucleation = types.ModuleType("dynworkflow.estimate_nucleation_radius")
     nucleation.compute_critical_nucleation = lambda *args: [1000] * len(args[3])
     monkeypatch.setitem(
@@ -288,17 +295,31 @@ def test_generate_two_batches_with_real_templates(tmp_path, monkeypatch):
             "hypocenter": [96.0, 22.0, 10.0],
             "simulation_end_time": 30.0,
             "mesh_file": "mesh.h5",
+            "fault_mesh_size": 1000,
             "fault_receiver_file": None,
             "fault_output_type": 4,
         },
     )
-    generator.generate()
+    monkeypatch.setattr(sys, "argv", ["redyn", "gen-dr-inputs"])
+    cli.main()
     state = yaml.safe_load((tmp_path / "derived_config.yaml").read_text())["eki_state"]
+    assert state["sim_ids"] == [0, 1, 2, 3]
     observations, predictions = tables(state)
-    config = yaml.safe_load((tmp_path / "derived_config.yaml").read_text())
-    config["eki_state"] = eki.update_from_frames(state, observations, predictions)
-    eki.save_config("derived_config.yaml", config)
-    generator.generate()
+    observations.to_csv("observations.csv", index=False)
+    predictions.to_csv("predictions.csv", index=False)
+
+    monkeypatch.setattr(
+        sys, "argv", ["redyn", "eki-update", "observations.csv", "predictions.csv"]
+    )
+    cli.main()
+    proposal = yaml.safe_load((tmp_path / "derived_config.yaml").read_text())[
+        "eki_state"
+    ]
+    assert proposal["status"] == "ready_for_generation"
+    assert not np.allclose(proposal["ensemble"], state["ensemble"])
+
+    monkeypatch.setattr(sys, "argv", ["redyn", "gen-dr-inputs"])
+    cli.main()
     batch = (tmp_path / "part_1.txt").read_text().splitlines()
     assert len(batch) == 4
     assert all(f"dyn_{i:04d}_" in batch[i - 4] for i in range(4, 8))
@@ -309,6 +330,7 @@ def test_generate_two_batches_with_real_templates(tmp_path, monkeypatch):
     assert config["first_simulation_id"] == 8
     assert config["simulation_batch_size"] == 4
     assert config["eki_state"]["sim_ids"] == [4, 5, 6, 7]
+    np.testing.assert_allclose(config["eki_state"]["ensemble"], proposal["ensemble"])
 
 
 def test_update_is_invariant_to_observable_units():
