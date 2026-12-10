@@ -1,19 +1,18 @@
 [build-system]
-requires = ["setuptools", "setuptools-scm"]
+requires = ["setuptools>=77.0.3", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "rapid-earthquake-dynamics"
 dynamic = ["version"]
-description = """Workflows for automated generation of dynamic rupture scenarios from
- earthquake fault slip models, enabling rapid source characterization."""
+description = "Workflows for automated generation of dynamic rupture scenarios from earthquake fault slip models, enabling rapid source characterization."
 
 authors = [
     { name = "Thomas Ulrich" },
 ]
 
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.9"
 
 dependencies = [
