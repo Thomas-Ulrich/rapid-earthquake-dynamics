@@ -16,6 +16,11 @@ def add_parser(subparsers):
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
 
+    parser.add_argument(
+        "--part-file",
+        help="New parameter list to write (default: first unused part_N.txt).",
+    )
+
     def run(args):
         from dynworkflow.generate_input_files_for_dr_ensemble import main
 

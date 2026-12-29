@@ -49,6 +49,7 @@ export order=5
 
 # Default start step
 start_from="job1"
+part_file=""
 
 echo "All arguments: $@"
 
@@ -59,13 +60,17 @@ for arg in "$@"; do
       start_from="${arg#*=}"
       shift
       ;;
+    part_file=*)
+      part_file="${arg#*=}"
+      shift
+      ;;
     job1_log_file=*)
       job1_log_file="${arg#*=}"
       shift
       ;;
     *)
       echo "Unknown argument: $arg"
-      echo "Usage: $0 start_from=<value> job1_log_file=<value>"
+      echo "Usage: $0 start_from=<value> job1_log_file=<value> [part_file=<path>]"
       echo "job1: pseudo-static step."
       echo "job2: DR input file generation."
       echo "job3: aggregated DR simulations."
@@ -75,6 +80,11 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+if [[ -n "$part_file" && "$start_from" != "job3" ]]; then
+  echo "part_file is only used with start_from=job3" >&2
+  exit 1
+fi
 
 hostname=$(hostname)
 
@@ -117,6 +127,11 @@ if [[ "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "al
     get_resources "logs/${job1_id}.fl33.out" "$max_hours"
   fi
   job2_id=$(sbatch --partition=$PARTITION1 ${script_dir}/scripts/${supercomputer}/create_parameters.sh | awk '{print $NF}')
+  if [[ ! "$job2_id" =~ ^[0-9]+$ ]]; then
+    echo "Could not determine the parameter generation job ID" >&2
+    exit 1
+  fi
+  part_file="part_job_${job2_id}.txt"
 else
   echo "Skipping job1/job2 setup."
 fi
@@ -125,6 +140,18 @@ fi
 if [[ "$start_from" == "job3" || "$start_from" == "job2" || "$start_from" == "job1" || "$start_from" == "all" ]]; then
 
   if [[ "$start_from" == "job3" ]]; then
+    if [[ -z "$part_file" ]]; then
+      lists=(part_*.txt)
+      if [[ ${#lists[@]} != 1 || ${lists[0]} != part_1.txt ]]; then
+        echo "Specify part_file=<path> to select the batch to resume" >&2
+        exit 1
+      fi
+      part_file=part_1.txt
+    fi
+    if [[ ! -s "$part_file" ]]; then
+      echo "Missing or empty parameter list: $part_file" >&2
+      exit 1
+    fi
     if [[ -n "$job1_log_file" ]]; then
       get_resources "$job1_log_file" "$max_hours"
     else
@@ -135,7 +162,7 @@ if [[ "$start_from" == "job3" || "$start_from" == "job2" || "$start_from" == "jo
 
   dep=$(get_dependency "$job2_id")
   job3_id=$(sbatch --time=$walltime --nodes=$nodes $dep \
-    ${script_dir}/scripts/${supercomputer}/aggregated_jobs.sh part_1.txt ${nodes_per_sim} | awk '{print $NF}')
+    ${script_dir}/scripts/${supercomputer}/aggregated_jobs.sh "$part_file" ${nodes_per_sim} | awk '{print $NF}')
   echo "Submitted job3: $job3_id"
 fi
 
