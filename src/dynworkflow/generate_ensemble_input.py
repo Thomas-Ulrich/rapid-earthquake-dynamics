@@ -18,7 +18,6 @@ from pyproj import Transformer
 from scipy.stats import qmc
 
 from dynworkflow import step1_args
-from dynworkflow.estimate_nucleation_radius import compute_critical_nucleation
 
 
 def compute_max_slip(fn):
@@ -250,7 +249,26 @@ def extract_template_params(
     return template_param, code
 
 
-def generate():
+def write_part_file(parameter_files, part_file=None):
+    """Keep earlier lists intact while their simulations are queued."""
+    for index in itertools.count(1):
+        filename = part_file if part_file is not None else f"part_{index}.txt"
+        try:
+            stream = open(filename, "x")
+        except FileExistsError:
+            if part_file is not None:
+                raise
+            continue
+        with stream:
+            for parameter in parameter_files:
+                print(parameter, file=stream)
+        print(f"done writing {filename}")
+        return
+
+
+def generate(part_file=None):
+    from dynworkflow.estimate_nucleation_radius import compute_critical_nucleation
+
     # load first default arguments for backwards compatibility
     input_config = step1_args.get_args()
 
@@ -447,17 +465,7 @@ def generate():
         render_file(templateEnv, template_par, fn_fault_template, fn_fault)
         parameter_files.append(fn_param)
 
-    # write parts.txt files
-    nfiles = len(parameter_files)
-    n = 1
-    parts = np.array_split(np.arange(nfiles), n)
-    split_files = [list(np.array(parameter_files)[part]) for part in parts]
-    for i, part in enumerate(split_files):
-        part_filename = f"part_{i + 1}.txt"
-        with open(part_filename, "w") as f:
-            for par_file in part:
-                f.write(par_file + "\n")
-        print(f"done writing {part_filename}")
+    write_part_file(parameter_files, part_file)
 
     derived_config["first_simulation_id"] += len(param_df)
     with open("derived_config.yaml", "w") as f:

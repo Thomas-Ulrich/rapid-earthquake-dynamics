@@ -12,6 +12,9 @@ from dynworkflow import generate_ensemble_input
 
 
 def main(args):
+    if args.part_file is not None and os.path.exists(args.part_file):
+        raise FileExistsError(f"Parameter list already exists: {args.part_file}")
+
     with open("derived_config.yaml", "r") as f:
         config_dict = yaml.safe_load(f)
     fault_mesh_size = config_dict["fault_mesh_size"]
@@ -43,4 +46,4 @@ def main(args):
         edge_clearance=8,
     )
 
-    generate_ensemble_input.generate()
+    generate_ensemble_input.generate(part_file=args.part_file)

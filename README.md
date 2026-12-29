@@ -43,6 +43,27 @@ make all python
 Finally update `path` under `synthetics` type `axitra` in:
 [this file](https://github.com/Thomas-Ulrich/rapid-earthquake-dynamics/blob/main/src/dynworkflow/input_files/waveforms_config_regional.tmpl.yaml)
 
+## Keeping separate parameter lists for queued batches
+
+Run `redyn gen-dr-inputs` once per batch, letting each input generation
+finish before starting the next one in the same event directory. The
+generator still updates the shared simulation IDs in `derived_config.yaml`.
+It writes the first available `part_1.txt`, `part_2.txt`, etc. Use
+`--part-file NAME` to choose a new list explicitly. Existing lists are
+never overwritten.
+
+In the full Slurm workflow, job 2 writes `part_job_<job2_id>.txt`. Job 3
+waits for that job to succeed and reads that specific list, even if a later
+batch has been prepared before it starts. To restart from job 3, pass the
+list from the intended batch, for example
+
+```bash
+bash ../rapid-earthquake-dynamics/run_full_workflow_supercomputer.sh \
+  start_from=job3 job1_log_file=logs/123.fl33.out part_file=part_job_456.txt
+```
+
+For a single legacy batch, the restart still defaults to `part_1.txt`.
+
 ## Adding topography to the automatic mesh
 
 ```bash

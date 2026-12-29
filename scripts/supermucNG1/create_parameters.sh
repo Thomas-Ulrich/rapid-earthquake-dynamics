@@ -42,4 +42,4 @@ export SLURM_EAR_LOAD_MPI_VERSION="intel"
 echo 'num_nodes:' $SLURM_JOB_NUM_NODES 'ntasks:' $SLURM_NTASKS
 ulimit -Ss 2097152
 
-srun -u redyn gen-dr-inputs
+srun -u redyn gen-dr-inputs --part-file "part_job_${SLURM_JOB_ID:?}.txt"
