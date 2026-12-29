@@ -74,38 +74,20 @@ run_file() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') - Launching $filename on nodes: $node_subset"
   logfile="${SLURM_JOB_ID}.$counter0.$id.out"
   srun_cmd &
-  pid=$!
-
-  # avoid “zombie” entry in active_jobs
-  sleep 1
-  if ! kill -0 "$pid" 2>/dev/null; then
-    echo "Warning: srun for $filename failed to start properly."
-    unset active_jobs["$pid"]
-    failed_jobs+=("$filename")
-  else
-    active_jobs["$pid"]="$node_subset"
-    parameter_lookup["$pid"]="$filename"
-  fi
+  local pid=$!
+  # Even a step that has already exited has a status to collect with wait.
+  active_jobs["$pid"]="$node_subset"
+  parameter_lookup["$pid"]="$filename"
 }
 
 check_active_jobs() {
   for pid in "${!active_jobs[@]}"; do
     if ! kill -0 "$pid" 2>/dev/null; then
-      wait "$pid"
-      exit_code=$?
-      fn=${parameter_lookup[$pid]}
-      echo "$(date '+%Y-%m-%d %H:%M:%S') - Finished $fn on nodes: ${active_jobs[$pid]}"
-      # track failed jobs
-      if [[ $exit_code -ne 0 ]]; then
+      local fn=${parameter_lookup[$pid]}
+      if ! wait "$pid"; then
         failed_jobs+=("$fn")
-      else
-        # remove fn from failed_jobs if it exists
-        tmp=()
-        for f in "${failed_jobs[@]}"; do
-          [[ "$f" != "$fn" ]] && tmp+=("$f")
-        done
-        failed_jobs=("${tmp[@]}")
       fi
+      echo "$(date '+%Y-%m-%d %H:%M:%S') - Finished $fn on nodes: ${active_jobs[$pid]}"
       unset active_jobs[$pid]
       unset parameter_lookup[$pid]
       return 0 # indicate a job finished
@@ -176,7 +158,11 @@ if [[ ${#failed_jobs[@]} -gt 0 ]]; then
   for f in "${failed_jobs[@]}"; do
     echo " - $f"
   done
+  retry_file="logs/${SLURM_JOB_ID}_runs/failed.txt"
+  printf '%s\n' "${failed_jobs[@]}" >"$retry_file"
+  echo "Retry parameter list: $retry_file"
   echo "---------------------------------------------"
+  exit 1
 else
   echo "All jobs completed successfully."
 fi

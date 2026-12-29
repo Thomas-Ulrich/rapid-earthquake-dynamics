@@ -71,6 +71,34 @@ The vertical mesh displacement tapers to zero at 20 km below sea level,
 so shallow parts of the fault move with the surrounding mesh. This model
 has no water layer. Omit `--topography` for the default flat mesh.
 
+## Retrying failed dynamic rupture simulations
+
+Run from the event directory containing the parameter files and `logs/`.
+After all simulations finish, a nonzero launcher exit status for any simulation
+makes the aggregate job fail. The launcher lists just those parameter files in
+`logs/<job_id>_runs/failed.txt`. Inspect the individual logs and correct the
+cause before retrying.
+
+For example, for aggregate job 12345 on LUMI-G, with four allocated nodes and
+one node per simulation, run
+
+```bash
+sbatch --time=00:49:00 --nodes=4 --partition=small-g \
+  ../rapid-earthquake-dynamics/scripts/LUMI-G/aggregated_jobs.sh \
+  logs/12345_runs/failed.txt 1
+```
+
+Use your original machine script and nodes per simulation (the last argument).
+Adjust the allocation and wall time for the retry. If the whole allocation
+timed out before the summary, compare the original parameter list with the
+completed outputs and make a text file with one outstanding parameter filename
+per line. Pass that file in place of `failed.txt`.
+
+A retry gets a new job ID. Jobs dependent on the original job via `afterok`
+will not follow the retry. Check the queue before resubmitting downstream
+steps. Once all required simulations have succeeded, resume postprocessing
+with `bash ../rapid-earthquake-dynamics/run_full_workflow_supercomputer.sh start_from=job4`.
+
 ## Running the tests locally
 
 ```bash
